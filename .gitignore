@@ -1,17 +1,49 @@
+# Node / Vue
 node_modules/
 dist/
-release/
+
+# Android / Gradle generated output
+.gradle/
+**/.gradle/
+**/build/
+android/app/src/main/assets/www/
+*.apk
+*.aab
+*.iml
+.idea/
+
+# Python
 .venv/
 backend/.venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases and runtime data
 backend/data/*.sqlite
 backend/data/*.sqlite3
 backend/data/*.db
+*.sqlite-wal
+*.sqlite-shm
+
+# Local build infrastructure and outputs
 .trade-android-build/
-.gradle/
-.DS_Store
-*.local
+.trade-build/android-tools/
+.trade-build/android-offline/
+release/
+*.verify.json
+DaftarMan*.sha256.txt
+
+# Local environment / secrets
 .env
-.env.*.local
+.env.*
+!.env.example
+*.local
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+*.bak
+*.bak-*

@@ -54,6 +54,6 @@ $env:PYTHONPATH = (Join-Path $PWD 'backend')
 
 ## Android / APK
 
-این Checkout شامل پروژه واقعی `android/`، Android SDK، Gradle، یا زیرساخت قدیمی Trade Milad نیست؛ بنابراین این بسته پروژه Android را بازنویسی یا جعل نمی‌کند. فایل‌های Kotlin و Gradle به‌صورت Integration Template در `android-integration/` ارائه شده‌اند. پس از قراردادن پروژه Android واقعی و معرفی مسیر زیرساخت قدیمی، راهنمای `BUILD_GUIDE.md` را اجرا کنید.
+پروژه Android/Chaquopy در `android/` نگهداری می‌شود. Android SDK، Gradle و ابزارهای محلی Build داخل Git قرار نمی‌گیرند؛ مسیر زیرساخت موجود را با `-InfrastructureRoot` یا متغیر محیطی `DAFTAR_INFRASTRUCTURE_ROOT` به اسکریپت معرفی کنید. فایل‌های `android-integration/` صرفاً نمونه‌های ادغام هستند. پیش از انتشار، راهنمای `BUILD_GUIDE.md` و آزمون دستگاه را اجرا کنید.
 
 Build Release فقط پس از اثبات نسخه Chaquopy/Python، نصب وابستگی‌ها، قرار دادن Wheelهای بومی درست و اعتبارسنجی فایل‌های Android امکان‌پذیر است. اسکریپت در صورت نبود پیش‌نیازها با Exit Code غیرصفر متوقف می‌شود.

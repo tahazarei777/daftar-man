@@ -1,9 +1,0 @@
-# Chaquopy runtime manifest. The pydantic-core binary must be supplied as an
-# Android-tagged wheel for the exact Python version and each selected ABI.
-fastapi==0.162.7
-piccolo[sqlite]==1.40.0
-uvicorn==0.48.0
-pydantic==2.13.5
-pydantic-core==2.41.5
-h11==0.16.0
-aiosqlite==0.22.1

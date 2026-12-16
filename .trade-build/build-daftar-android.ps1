@@ -132,9 +132,25 @@ function Get-ApkMetadata([string]$ApkPath) {
     foreach ($pair in @(@{Name='aapt';Path=$aapt},@{Name='apksigner';Path=$apksigner},@{Name='zipalign';Path=$zipalign})) {
         if (-not $pair.Path) { Stop-Build "Required Android Build Tool is missing: $($pair.Name)" }
     }
-    $badging = & $aapt dump badging $ApkPath 2>&1
-    if ($LASTEXITCODE -ne 0) { Stop-Build 'aapt dump badging failed.' }
-    $text = $badging -join "`n"
+    # aapt emits UTF-8. Decode redirected native output explicitly instead of
+    # relying on the active Windows console code page (which corrupts Persian labels).
+    $aaptInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $aaptInfo.FileName = $aapt
+    $aaptInfo.Arguments = 'dump badging "' + $ApkPath.Replace('"', '\"') + '"'
+    $aaptInfo.UseShellExecute = $false
+    $aaptInfo.CreateNoWindow = $true
+    $aaptInfo.RedirectStandardOutput = $true
+    $aaptInfo.RedirectStandardError = $true
+    $aaptInfo.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $aaptInfo.StandardErrorEncoding = [System.Text.UTF8Encoding]::new($false)
+    $aaptProcess = New-Object System.Diagnostics.Process
+    $aaptProcess.StartInfo = $aaptInfo
+    [void]$aaptProcess.Start()
+    $aaptOutput = $aaptProcess.StandardOutput.ReadToEnd()
+    $aaptError = $aaptProcess.StandardError.ReadToEnd()
+    $aaptProcess.WaitForExit()
+    if ($aaptProcess.ExitCode -ne 0) { Stop-Build "aapt dump badging failed: $aaptError" }
+    $text = $aaptOutput
     $package = [regex]::Match($text, "package: name='([^']+)' versionCode='([^']*)' versionName='([^']*)'")
     $label = [regex]::Match($text, "application-label:'([^']*)'")
     $activity = [regex]::Match($text, "launchable-activity: name='([^']+)'")
@@ -288,7 +304,7 @@ if ($Vendor) {
 Invoke-Checked $script:Python @((Join-Path $script:Backend 'scripts\validate_backend.py')) 'Validate FastAPI / Pydantic / Piccolo / SQLite imports'
 Invoke-Checked $script:Python @($wheelCheck, '--wheelhouse', $wheelhouse, '--python', $pythonMatch.Groups[1].Value, '--abis', ($abiList -join ','), '--pydantic-core', $script:PydanticCoreVersion) 'Validate native pydantic-core Android wheels'
 
-$pythonSource = Join-Path $script:Android ([string]$script:Config.chaquopyPythonSource)
+$pythonSource = Split-Path -Parent (Join-Path $script:Android ([string]$script:Config.chaquopyPythonSource))
 Invoke-Checked $script:Python @((Join-Path $script:Backend 'scripts\stage_android.py'), '--project-root', $ProjectRoot, '--android-python', $pythonSource) 'Stage current Python source into Chaquopy sourceSet'
 
 $npm = Get-CommandPath 'npm.cmd'

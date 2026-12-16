@@ -2,7 +2,7 @@
 
 ## وضعیت این بسته و پیش‌نیازهای تأیید
 
-این بسته شامل فرانت‌اند Vue 3 موجود، سورس بک‌اند FastAPI/Piccolo، تست‌های قابل اجرای مستقل، نمونه‌های اتصال Chaquopy و اسکریپت PowerShell است. در زمان تهیه بسته، پوشه Android واقعی، فایل‌های Gradle پروژه قبلی، SDK محلی، کش‌های Gradle/Cargo، Rust و Wheelهای Android در محیط کار در دسترس نبودند. به همین دلیل هیچ APK یا موفقیت اجرای Chaquopy ادعا نمی‌شود.
+این مخزن شامل فرانت‌اند Vue 3، سورس بک‌اند FastAPI/Piccolo و پروژه Android/Chaquopy در مسیر `android/` است. SDK، Gradle و کش‌های Rust/Cargo بخشی از سورس مخزن نیستند و باید از زیرساخت محلی معرفی شوند. گزارش Build موفقی از سوی کاربر دریافت شده، اما اجرای مستقل APK و تست دستگاه در این محیط انجام نشده است.
 
 **پیش از Build واقعی باید به این موارد رسیدگی شود:**
 
@@ -19,7 +19,8 @@
 - `backend/app/`: API، Piccolo ORM، منطق مالی و پشتیبان‌گیری.
 - `backend/tests/`: تست‌های مالی و پشتیبان‌گیری و تست‌های API.
 - `backend/wheels/android/`: محل Wheelهای native مخصوص Android.
-- `android-integration/`: قطعه‌کدهای ادغامی Kotlin، Manifest و Gradle؛ **پروژه Android کامل نیستند**.
+- `android/`: پروژه Android/Chaquopy که Build Release از آن استفاده می‌کند.
+- `android-integration/`: نمونه‌ها و یادداشت‌های ادغام؛ جایگزین پروژه واقعی Android نیستند.
 - `.trade-build/build-daftar-android.ps1`: اسکریپت مستقل ساخت ویندوز.
 - `app.config.json`: تنظیمات مشترک Build.
 
@@ -138,7 +139,7 @@ $env:PYTHONPATH = (Join-Path $PWD 'backend')
 
 ## Chaquopy و Python native wheels
 
-- Source پیش‌فرض در `android/app/src/main/python` است؛ `backend/scripts/stage_android.py` کد فعلی `backend/app` را به آنجا کپی می‌کند.
+- Source پیش‌فرض در `android/app/src/main/python` است؛ `backend/scripts/stage_android.py` کد فعلی `backend/app` و فایل ریشه‌ای `backend/piccolo_conf.py` را به آنجا کپی می‌کند. این اسکریپت مقصد را از نو می‌سازد تا فایل‌های قدیمی باقی نمانند.
 - Python build interpreter و Python runtime در Chaquopy باید major.minor یکسان داشته باشند.
 - `requirements-android.txt` برای pip در Build است.
 - `backend/scripts/check_android_wheels.py` Wheel بومی `pydantic-core==2.41.5` را از نظر Tag پایتون، Android platform و ABI می‌سنجد.

@@ -1,23 +1,24 @@
 package ir.daftar.man;
 
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
+import android.view.Gravity;
 import android.view.ViewGroup;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.util.Log;
 
 import com.chaquo.python.Python;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.concurrent.ExecutorService;
@@ -27,6 +28,7 @@ public final class MainActivity extends Activity {
     private static final String TAG = "DaftarMan";
     private static final int CREATE_BACKUP = 7301;
     private static final int RESTORE_BACKUP = 7302;
+
     private final ExecutorService fileWorker = Executors.newSingleThreadExecutor();
     private WebView webView;
     private TextView statusView;
@@ -34,23 +36,29 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        statusView = new TextView(this);
-        statusView.setText("Ã˜Â¯Ã˜Â± Ã˜Â­Ã˜Â§Ã™â€ž Ã˜Â¢Ã™â€¦Ã˜Â§Ã˜Â¯Ã™â€¡Ã¢â‚¬Å’Ã˜Â³Ã˜Â§Ã˜Â²Ã›Å’ Ã˜Â¯Ã™ÂÃ˜ÂªÃ˜Â± Ã™â€¦Ã™â€  Ã™Ë† Ã™Â¾Ã˜Â§Ã›Å’ÃšÂ¯Ã˜Â§Ã™â€¡ Ã˜Â¯Ã˜Â§Ã˜Â¯Ã™â€¡Ã¢â‚¬Â¦");
-        statusView.setTextSize(18f);
-        statusView.setGravity(android.view.Gravity.CENTER);
-        statusView.setPadding(32, 32, 32, 32);
-        setContentView(statusView);
+        showStatus("در حال آماده‌سازی دفتر من و پایگاه داده…");
 
         DaftarManApplication application = (DaftarManApplication) getApplication();
         application.backend().whenComplete((backend, error) -> runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             if (error != null) {
                 Log.e(TAG, "Backend startup failed", error);
-                statusView.setText("Ã˜Â±Ã˜Â§Ã™â€¡Ã¢â‚¬Å’Ã˜Â§Ã™â€ Ã˜Â¯Ã˜Â§Ã˜Â²Ã›Å’ Ã™Â¾Ã˜Â§Ã›Å’ÃšÂ¯Ã˜Â§Ã™â€¡ Ã˜Â¯Ã˜Â§Ã˜Â¯Ã™â€¡ Ã™Ë† Ã˜Â³Ã˜Â±Ã™Ë†Ã›Å’Ã˜Â³ Ã™â€¦Ã˜Â­Ã™â€žÃ›Å’ Ã™â€ Ã˜Â§Ã™â€¦Ã™Ë†Ã™ÂÃ™â€š Ã˜Â¨Ã™Ë†Ã˜Â¯. Ã˜Â¨Ã˜Â±Ã™â€ Ã˜Â§Ã™â€¦Ã™â€¡ Ã˜Â±Ã˜Â§ Ã˜Â¯Ã™Ë†Ã˜Â¨Ã˜Â§Ã˜Â±Ã™â€¡ Ã˜Â§Ã˜Â¬Ã˜Â±Ã˜Â§ ÃšÂ©Ã™â€ Ã›Å’Ã˜Â¯.");
+                showStatus("راه‌اندازی پایگاه داده و سرویس محلی ناموفق بود. برنامه را دوباره اجرا کنید.");
                 return;
             }
             openFrontend(backend.port);
         }));
+    }
+
+    private void showStatus(String message) {
+        if (statusView == null) {
+            statusView = new TextView(this);
+            statusView.setTextSize(18f);
+            statusView.setGravity(Gravity.CENTER);
+            statusView.setPadding(32, 32, 32, 32);
+        }
+        statusView.setText(message);
+        setContentView(statusView);
     }
 
     private void openFrontend(int apiPort) {
@@ -69,21 +77,20 @@ public final class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if ("file".equals(uri.getScheme()) &&
-                        uri.toString().startsWith("file:///android_asset/")) return false;
-                if ("http".equals(uri.getScheme()) &&
-                        "127.0.0.1".equals(uri.getHost()) && uri.getPort() == apiPort) return false;
+                if ("file".equals(uri.getScheme())
+                        && uri.toString().startsWith("file:///android_asset/")) return false;
+                if ("http".equals(uri.getScheme())
+                        && "127.0.0.1".equals(uri.getHost())
+                        && uri.getPort() == apiPort) return false;
                 return true;
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request,
-                                        android.webkit.WebResourceError error) {
+                                        WebResourceError error) {
                 if (request.isForMainFrame()) {
-                    runOnUiThread(() -> {
-                        if (statusView != null) statusView.setText("Ã˜Â¨Ã˜Â§Ã˜Â±ÃšÂ¯Ã˜Â°Ã˜Â§Ã˜Â±Ã›Å’ Ã˜Â±Ã˜Â§Ã˜Â¨Ã˜Â· Ã˜Â¯Ã™ÂÃ˜ÂªÃ˜Â± Ã™â€¦Ã™â€  Ã™â€ Ã˜Â§Ã™â€¦Ã™Ë†Ã™ÂÃ™â€š Ã˜Â¨Ã™Ë†Ã˜Â¯.");
-                        if (webView != null) webView.setVisibility(WebView.GONE);
-                    });
+                    Log.e(TAG, "WebView main-frame load failed: " + error.getDescription());
+                    runOnUiThread(() -> showStatus("بارگذاری رابط دفتر من ناموفق بود. لطفاً برنامه را دوباره اجرا کنید."));
                 }
             }
         });
@@ -125,15 +132,15 @@ public final class MainActivity extends Activity {
                         .callAttr("create_backup", getFilesDir().getAbsolutePath(), temporary.getAbsolutePath());
                 try (InputStream input = new FileInputStream(temporary);
                      OutputStream output = getContentResolver().openOutputStream(destination, "wt")) {
-                    if (output == null) throw new IllegalStateException("Ã™ÂÃ˜Â§Ã›Å’Ã™â€ž Ã™â€¦Ã™â€šÃ˜ÂµÃ˜Â¯ Ã™â€šÃ˜Â§Ã˜Â¨Ã™â€ž Ã™â€ Ã™Ë†Ã˜Â´Ã˜ÂªÃ™â€  Ã™â€ Ã›Å’Ã˜Â³Ã˜Âª.");
+                    if (output == null) throw new IllegalStateException("فایل مقصد قابل نوشتن نیست.");
                     byte[] buffer = new byte[8192];
                     int count;
                     while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
                 }
-                runOnUiThread(() -> Toast.makeText(this, "Ã™â€ Ã˜Â³Ã˜Â®Ã™â€¡ Ã™Â¾Ã˜Â´Ã˜ÂªÃ›Å’Ã˜Â¨Ã˜Â§Ã™â€  Ã˜Â°Ã˜Â®Ã›Å’Ã˜Â±Ã™â€¡ Ã˜Â´Ã˜Â¯.", Toast.LENGTH_LONG).show());
+                runOnUiThread(() -> Toast.makeText(this, "نسخه پشتیبان ذخیره شد.", Toast.LENGTH_LONG).show());
             } catch (Throwable error) {
                 Log.e(TAG, "Backup export failed", error);
-                runOnUiThread(() -> Toast.makeText(this, "Ã˜ÂªÃ™â€¡Ã›Å’Ã™â€¡ Ã™â€ Ã˜Â³Ã˜Â®Ã™â€¡ Ã™Â¾Ã˜Â´Ã˜ÂªÃ›Å’Ã˜Â¨Ã˜Â§Ã™â€  Ã™â€ Ã˜Â§Ã™â€¦Ã™Ë†Ã™ÂÃ™â€š Ã˜Â¨Ã™Ë†Ã˜Â¯.", Toast.LENGTH_LONG).show());
+                runOnUiThread(() -> Toast.makeText(this, "تهیه نسخه پشتیبان ناموفق بود.", Toast.LENGTH_LONG).show());
             } finally {
                 temporary.delete();
             }
@@ -146,7 +153,7 @@ public final class MainActivity extends Activity {
             try {
                 try (InputStream input = getContentResolver().openInputStream(source);
                      OutputStream output = new FileOutputStream(temporary)) {
-                    if (input == null) throw new IllegalStateException("Ã™ÂÃ˜Â§Ã›Å’Ã™â€ž Ã˜Â§Ã™â€ Ã˜ÂªÃ˜Â®Ã˜Â§Ã˜Â¨Ã¢â‚¬Å’Ã˜Â´Ã˜Â¯Ã™â€¡ Ã™â€šÃ˜Â§Ã˜Â¨Ã™â€ž Ã˜Â®Ã™Ë†Ã˜Â§Ã™â€ Ã˜Â¯Ã™â€  Ã™â€ Ã›Å’Ã˜Â³Ã˜Âª.");
+                    if (input == null) throw new IllegalStateException("فایل انتخاب‌شده قابل خواندن نیست.");
                     byte[] buffer = new byte[8192];
                     int count;
                     while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
@@ -156,12 +163,12 @@ public final class MainActivity extends Activity {
                                 temporary.getAbsolutePath(),
                                 ((DaftarManApplication) getApplication()).apiToken());
                 runOnUiThread(() -> {
-                    Toast.makeText(this, "Ã™â€ Ã˜Â³Ã˜Â®Ã™â€¡ Ã™Â¾Ã˜Â´Ã˜ÂªÃ›Å’Ã˜Â¨Ã˜Â§Ã™â€  Ã˜Â¨Ã˜Â§Ã˜Â²Ã›Å’Ã˜Â§Ã˜Â¨Ã›Å’ Ã˜Â´Ã˜Â¯.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "نسخه پشتیبان بازیابی شد.", Toast.LENGTH_LONG).show();
                     if (webView != null) webView.reload();
                 });
             } catch (Throwable error) {
                 Log.e(TAG, "Backup restore failed", error);
-                runOnUiThread(() -> Toast.makeText(this, "Ã˜Â¨Ã˜Â§Ã˜Â²Ã›Å’Ã˜Â§Ã˜Â¨Ã›Å’ Ã™â€ Ã˜Â³Ã˜Â®Ã™â€¡ Ã™Â¾Ã˜Â´Ã˜ÂªÃ›Å’Ã˜Â¨Ã˜Â§Ã™â€  Ã™â€ Ã˜Â§Ã™â€¦Ã™Ë†Ã™ÂÃ™â€š Ã˜Â¨Ã™Ë†Ã˜Â¯.", Toast.LENGTH_LONG).show());
+                runOnUiThread(() -> Toast.makeText(this, "بازیابی نسخه پشتیبان ناموفق بود.", Toast.LENGTH_LONG).show());
             } finally {
                 temporary.delete();
             }

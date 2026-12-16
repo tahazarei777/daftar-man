@@ -1,40 +1,70 @@
 from __future__ import annotations
 
 import argparse
-import compileall
+import ast
 import shutil
 from pathlib import Path
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Stage DaftarMan backend for Chaquopy.")
-    parser.add_argument("--project-root", type=Path, default=Path(__file__).resolve().parents[2])
-    parser.add_argument("--android-python", type=Path, default=None)
-    args = parser.parse_args()
+def validate_python_source(source: Path) -> None:
+    for path in sorted(source.rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        try:
+            ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+        except (OSError, SyntaxError) as error:
+            raise SystemExit(f"Python source validation failed for {path}: {error}") from error
 
-    root = args.project_root.resolve()
-    source = root / "backend" / "app"
-    target = args.android_python or root / "android" / "app" / "src" / "main" / "python" / "app"
-    target = target.resolve()
 
-    if not (source / "main.py").is_file():
-        raise SystemExit(f"Backend source not found: {source / 'main.py'}")
-    if not (root / "backend" / "requirements-android.txt").is_file():
-        raise SystemExit("backend/requirements-android.txt is missing")
-    if not compileall.compile_dir(str(source), quiet=1, force=True):
-        raise SystemExit("Python syntax compilation failed")
-
-    target.parent.mkdir(parents=True, exist_ok=True)
+def copy_python_package(source: Path, target: Path) -> None:
+    if target.exists():
+        shutil.rmtree(target)
     shutil.copytree(
         source,
         target,
-        dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.sqlite", "*.sqlite3"),
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "*.sqlite", "*.sqlite3", "*.db"),
     )
-    if not (target / "android_entry.py").is_file():
-        raise SystemExit("Chaquopy entry point was not staged")
-    print(f"Staged Python backend: {target}")
-    print("No SQLite database was copied into the Android source tree.")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Stage the canonical DaftarMan backend for Chaquopy.")
+    parser.add_argument("--project-root", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--android-python", type=Path, default=None,
+                        help="Path to the Chaquopy Python source root (parent of app/).")
+    args = parser.parse_args()
+
+    root = args.project_root.resolve()
+    backend = root / "backend"
+    source = backend / "app"
+    python_root = (args.android_python or root / "android" / "app" / "src" / "main" / "python").resolve()
+    target_app = python_root / "app"
+    piccolo_config = backend / "piccolo_conf.py"
+
+    if not (source / "main.py").is_file():
+        raise SystemExit(f"Backend source not found: {source / 'main.py'}")
+    if not piccolo_config.is_file():
+        raise SystemExit(f"Piccolo config not found: {piccolo_config}")
+    if not (backend / "requirements-android.txt").is_file():
+        raise SystemExit("backend/requirements-android.txt is missing")
+
+    validate_python_source(source)
+    python_root.mkdir(parents=True, exist_ok=True)
+    copy_python_package(source, target_app)
+    shutil.copy2(piccolo_config, python_root / "piccolo_conf.py")
+
+    required = [
+        target_app / "android_entry.py",
+        target_app / "main.py",
+        target_app / "piccolo_app.py",
+        python_root / "piccolo_conf.py",
+    ]
+    missing = [str(path) for path in required if not path.is_file()]
+    if missing:
+        raise SystemExit("Chaquopy staging is incomplete: " + ", ".join(missing))
+
+    print(f"Staged canonical backend package: {target_app}")
+    print(f"Staged Piccolo configuration: {python_root / 'piccolo_conf.py'}")
+    print("No database, cache, or bytecode files were copied.")
     return 0
 
 
