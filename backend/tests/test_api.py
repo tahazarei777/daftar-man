@@ -56,6 +56,24 @@ def test_people_records_payments_cheques_dashboard_and_history():
         assert client.get("/api/v1/activities", params={"person_id": person_id}).status_code == 200
         assert client.get("/api/v1/people", params={"search": "آزمون"}).status_code == 200
 
+        # Moving a ledger entry also moves every cheque linked to that entry.
+        other_person = data(client.post("/api/v1/people", json={"name": "آزمون کاربر دوم"}))
+        other_person_id = int(other_person["id"])
+        linked_cheque = data(client.post("/api/v1/cheques", json={
+            "personId": person_id, "relatedEntryId": entry_id,
+            "direction": "received", "amount": 1_000_000, "dueDate": "2026-12-31",
+        }))
+        moved_record = data(client.patch(f"/api/v1/records/{entry_id}", json={"personId": other_person_id}))
+        assert moved_record["personId"] == str(other_person_id)
+        moved_cheque = data(client.get(f"/api/v1/cheques/{linked_cheque['id']}"))
+        assert moved_cheque["personId"] == str(other_person_id)
+
+        # The list endpoint uses the batched serializer and still returns payment totals.
+        record_page = data(client.get("/api/v1/records"))
+        listed = next(item for item in record_page["items"] if item["id"] == str(entry_id))
+        assert listed["personName"] == "آزمون کاربر دوم"
+        assert listed["paidAmount"] == 5_000_000
+
         # Archive preserves financial rows and person references.
         assert client.delete(f"/api/v1/people/{person_id}").status_code == 200
-        assert data(client.get(f"/api/v1/records/{entry_id}"))["personName"] == "آزمون کاربر"
+        assert data(client.get(f"/api/v1/records/{entry_id}"))["personName"] == "آزمون کاربر دوم"
