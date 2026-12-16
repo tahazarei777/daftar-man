@@ -43,3 +43,27 @@ def test_backup_rejects_missing_schema(tmp_path):
         db.execute("CREATE TABLE unrelated (id INTEGER)")
     with pytest.raises(RuntimeError, match="missing required tables"):
         validate_database_file(bad)
+
+def test_android_restore_restarts_api_when_restore_fails(monkeypatch, tmp_path):
+    from app import android_entry, backup
+
+    events = []
+    monkeypatch.setattr(backup, "validate_database_file", lambda _path: None)
+
+    def fail_restore(_source, _target):
+        raise RuntimeError("restore failed")
+
+    monkeypatch.setattr(backup, "restore_backup", fail_restore)
+    monkeypatch.setattr(android_entry, "_server_port", 8765)
+    monkeypatch.setattr(android_entry, "stop_server", lambda: events.append("stop"))
+
+    def restart(_files_dir, port, _token):
+        events.append(("start", port))
+        return port
+
+    monkeypatch.setattr(android_entry, "start_server", restart)
+
+    with pytest.raises(RuntimeError, match="restore failed"):
+        android_entry.restore_backup(str(tmp_path), str(tmp_path / "invalid.sqlite3"), "test-token")
+
+    assert events == ["stop", ("start", 8765)]
