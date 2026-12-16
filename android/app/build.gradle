@@ -7,10 +7,31 @@ def daftarRoot = rootProject.projectDir.parentFile
 def daftarWheelhouse = new File(daftarRoot, '.trade-android-build/wheels')
 def daftarRequirements = new File(daftarRoot, 'backend/requirements-android.txt')
 
+// Production release signing is supplied outside Git through environment variables.
+def releaseStoreFile = System.getenv('DAFTAR_RELEASE_STORE_FILE')
+def releaseStorePassword = System.getenv('DAFTAR_RELEASE_STORE_PASSWORD')
+def releaseKeyAlias = System.getenv('DAFTAR_RELEASE_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('DAFTAR_RELEASE_KEY_PASSWORD')
+def releaseSigningReady = [
+    releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword
+].every { value -> value != null && !value.trim().isEmpty() }
+def useLocalDebugSigning = project.findProperty('daftarLocalDebugSigning')?.toString()?.toBoolean() ?: false
+
 android {
     namespace 'ir.daftar.man'
     compileSdk 35
     ndkVersion '27.2.12479018'
+
+    signingConfigs {
+        release {
+            if (releaseSigningReady) {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
 
     defaultConfig {
         applicationId 'ir.daftar.man'
@@ -25,10 +46,13 @@ android {
 
     buildTypes {
         release {
-            // Local installable build only. This deliberately does NOT reuse
-            // the Trade Milad private signing key or its release certificate.
-            signingConfig signingConfigs.debug
             minifyEnabled false
+            if (useLocalDebugSigning) {
+                // Explicit opt-in for local/device testing only.
+                signingConfig signingConfigs.debug
+            } else if (releaseSigningReady) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
@@ -44,5 +68,18 @@ chaquopy {
             options('--no-index', '--find-links', daftarWheelhouse.absolutePath)
             install('-r', daftarRequirements.absolutePath)
         }
+    }
+}
+
+// Never allow an assembleRelease build to silently fall back to the debug key.
+gradle.taskGraph.whenReady { graph ->
+    def buildsReleaseApk = graph.allTasks.any { it.path == ':app:assembleRelease' }
+    if (buildsReleaseApk && !useLocalDebugSigning && !releaseSigningReady) {
+        throw new GradleException(
+            'Release signing is not configured. Set DAFTAR_RELEASE_STORE_FILE, ' +
+            'DAFTAR_RELEASE_STORE_PASSWORD, DAFTAR_RELEASE_KEY_ALIAS and ' +
+            'DAFTAR_RELEASE_KEY_PASSWORD, or explicitly pass -PdaftarLocalDebugSigning=true ' +
+            'for a local-only debug-signed APK.'
+        )
     }
 }
