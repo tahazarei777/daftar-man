@@ -1,5 +1,10 @@
 package ir.daftar.man;
-
+import android.webkit.WebResourceResponse;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.Collections;
+import java.util.Locale;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
@@ -8,6 +13,8 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.webkit.WebResourceError;
+import android.webkit.ConsoleMessage;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -61,42 +68,202 @@ public final class MainActivity extends Activity {
         setContentView(statusView);
     }
 
-    private void openFrontend(int apiPort) {
-        webView = new WebView(this);
-        webView.setLayoutParams(new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
-        webView.getSettings().setJavaScriptEnabled(true);
-        webView.getSettings().setDomStorageEnabled(true);
-        webView.getSettings().setAllowFileAccess(true);
-        webView.getSettings().setAllowContentAccess(false);
-        webView.getSettings().setAllowFileAccessFromFileURLs(false);
-        webView.getSettings().setAllowUniversalAccessFromFileURLs(false);
-        webView.addJavascriptInterface(new DaftarManBridge(this), "DaftarManBridge");
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                if ("file".equals(uri.getScheme())
-                        && uri.toString().startsWith("file:///android_asset/")) return false;
-                if ("http".equals(uri.getScheme())
-                        && "127.0.0.1".equals(uri.getHost())
-                        && uri.getPort() == apiPort) return false;
-                return true;
-            }
 
-            @Override
-            public void onReceivedError(WebView view, WebResourceRequest request,
-                                        WebResourceError error) {
-                if (request.isForMainFrame()) {
-                    Log.e(TAG, "WebView main-frame load failed: " + error.getDescription());
-                    runOnUiThread(() -> showStatus("بارگذاری رابط دفتر من ناموفق بود. لطفاً برنامه را دوباره اجرا کنید."));
+private void openFrontend(int apiPort) {
+    webView = new WebView(this);
+
+    webView.setLayoutParams(new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+    ));
+
+    webView.getSettings().setJavaScriptEnabled(true);
+    webView.getSettings().setDomStorageEnabled(true);
+
+    // Do not expose local files to JavaScript.
+    webView.getSettings().setAllowFileAccess(false);
+    webView.getSettings().setAllowContentAccess(false);
+    webView.getSettings().setAllowFileAccessFromFileURLs(false);
+    webView.getSettings().setAllowUniversalAccessFromFileURLs(false);
+
+    webView.addJavascriptInterface(
+            new DaftarManBridge(this),
+            "DaftarManBridge"
+    );
+
+    // JavaScript error logging.
+    webView.setWebChromeClient(new WebChromeClient() {
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage message) {
+            Log.e(TAG, "WEBVIEW_CONSOLE: " + message.message()
+                    + " | " + message.sourceId()
+                    + ":" + message.lineNumber());
+            return true;
+        }
+    });
+
+    webView.setWebViewClient(new WebViewClient() {
+
+        // Serve Vue assets from Android assets using the local API origin.
+        @Override
+        public WebResourceResponse shouldInterceptRequest(
+                WebView view,
+                WebResourceRequest request) {
+
+            Uri uri = request.getUrl();
+            String path = uri.getPath();
+
+            if ("http".equals(uri.getScheme())
+                    && "127.0.0.1".equals(uri.getHost())
+                    && uri.getPort() == apiPort
+                    && path != null
+                    && path.startsWith("/assets/")) {
+
+                String assetPath = "www" + path;
+
+                if (assetPath.contains("..")) {
+                    return new WebResourceResponse(
+                            "text/plain", "UTF-8", 403, "Forbidden",
+                            Collections.emptyMap(),
+                            new ByteArrayInputStream(new byte[0])
+                    );
+                }
+
+                try {
+                    String mime = getAssetMimeType(assetPath);
+
+                    InputStream stream = getAssets().open(assetPath);
+
+                    String encoding = mime.startsWith("text/")
+                            || mime.contains("javascript")
+                            || mime.contains("json")
+                            || mime.contains("svg")
+                            ? "UTF-8" : null;
+
+                    return new WebResourceResponse(
+                            mime,
+                            encoding,
+                            200,
+                            "OK",
+                            Collections.emptyMap(),
+                            stream
+                    );
+
+                } catch (IOException error) {
+                    Log.e(TAG, "Could not load Android asset: " + assetPath, error);
+
+                    return new WebResourceResponse(
+                            "text/plain",
+                            "UTF-8",
+                            404,
+                            "Not Found",
+                            Collections.emptyMap(),
+                            new ByteArrayInputStream(new byte[0])
+                    );
                 }
             }
-        });
-        setContentView(webView);
-        webView.loadUrl("file:///android_asset/www/index.html");
+
+            return super.shouldInterceptRequest(view, request);
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(
+                WebView view,
+                WebResourceRequest request) {
+
+            Uri uri = request.getUrl();
+
+            // Allow only the local application origin.
+            if ("http".equals(uri.getScheme())
+                    && "127.0.0.1".equals(uri.getHost())
+                    && uri.getPort() == apiPort) {
+                return false;
+            }
+
+            Log.w(TAG, "Blocked external navigation: " + uri);
+            return true;
+        }
+
+        @Override
+        public void onReceivedError(
+                WebView view,
+                WebResourceRequest request,
+                WebResourceError error) {
+
+            Log.e(TAG, "WEBVIEW_LOAD_ERROR url=" + request.getUrl()
+                    + " mainFrame=" + request.isForMainFrame()
+                    + " code=" + error.getErrorCode()
+                    + " description=" + error.getDescription());
+
+            if (request.isForMainFrame()) {
+                runOnUiThread(() -> showStatus(
+                        "بارگذاری رابط دفتر من ناموفق بود. لطفاً گزارش خطا را بررسی کنید."
+                ));
+            }
+        }
+    });
+
+    setContentView(webView);
+
+    try {
+        String html = readAndroidAssetText("www/index.html");
+        String localOrigin = "http://127.0.0.1:" + apiPort + "/";
+
+        Log.i(TAG, "Loading frontend with local origin: " + localOrigin);
+
+        webView.loadDataWithBaseURL(
+                localOrigin,
+                html,
+                "text/html",
+                "UTF-8",
+                null
+        );
+
+    } catch (IOException error) {
+        Log.e(TAG, "Could not read frontend index.html", error);
+
+        showStatus("فایل اصلی رابط برنامه پیدا نشد.");
     }
+}
+
+
+private String readAndroidAssetText(String assetPath) throws IOException {
+    try (
+            InputStream input = getAssets().open(assetPath);
+            ByteArrayOutputStream output = new ByteArrayOutputStream()
+    ) {
+        byte[] buffer = new byte[8192];
+        int count;
+
+        while ((count = input.read(buffer)) != -1) {
+            output.write(buffer, 0, count);
+        }
+
+        return output.toString("UTF-8");
+    }
+}
+
+private static String getAssetMimeType(String path) {
+    String name = path.toLowerCase(Locale.ROOT);
+
+    if (name.endsWith(".html")) return "text/html";
+    if (name.endsWith(".js") || name.endsWith(".mjs")) return "text/javascript";
+    if (name.endsWith(".css")) return "text/css";
+    if (name.endsWith(".json")) return "application/json";
+    if (name.endsWith(".svg")) return "image/svg+xml";
+
+    if (name.endsWith(".png")) return "image/png";
+    if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "image/jpeg";
+    if (name.endsWith(".webp")) return "image/webp";
+    if (name.endsWith(".ico")) return "image/x-icon";
+
+    if (name.endsWith(".woff")) return "font/woff";
+    if (name.endsWith(".woff2")) return "font/woff2";
+    if (name.endsWith(".ttf")) return "font/ttf";
+    if (name.endsWith(".otf")) return "font/otf";
+
+    return "application/octet-stream";
+}
 
     public void requestDatabaseBackup() {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
