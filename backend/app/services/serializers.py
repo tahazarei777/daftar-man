@@ -7,6 +7,8 @@ from ..tables import ActivityLog, Cheque, LedgerEntry, Payment, Person
 from ..utils.clock import utc_now
 from .finance import account_status, remaining_amount
 
+_UNLOADED = object()
+
 
 def _get(row: Any, key: str, default: Any = None) -> Any:
     if isinstance(row, dict):
@@ -34,18 +36,23 @@ async def payments_total(entry_id: int) -> int:
     return sum(int(item["amount"]) for item in rows)
 
 
-async def record_to_dict(row: Any) -> dict[str, Any]:
+async def record_to_dict(
+    row: Any, *, person_name: Any = _UNLOADED, paid: Any = _UNLOADED
+) -> dict[str, Any]:
     data = _dict(row)
     entry_id = int(data["id"])
     person_id = int(data["person"])
-    person = await Person.objects().where(Person.id == person_id).first()
-    paid = await payments_total(entry_id)
+    if person_name is _UNLOADED:
+        person = await Person.objects().where(Person.id == person_id).first()
+        person_name = person.full_name if person else ""
+    if paid is _UNLOADED:
+        paid = await payments_total(entry_id)
     amount = int(data["amount"])
     cancelled = bool(data.get("is_cancelled", False))
     return {
         "id": str(entry_id),
         "personId": str(person_id),
-        "personName": person.full_name if person else "",
+        "personName": person_name,
         "kind": data["entry_type"],
         "amount": amount,
         "paidAmount": paid,
@@ -56,6 +63,38 @@ async def record_to_dict(row: Any) -> dict[str, Any]:
         "status": account_status(amount, paid, cancelled),
         "isCancelled": cancelled,
     }
+
+
+async def records_to_dict(rows: list[Any]) -> list[dict[str, Any]]:
+    """Serialize a record page with batched person/payment lookups (avoid N+1 queries)."""
+    if not rows:
+        return []
+
+    data_rows = [_dict(row) for row in rows]
+    entry_ids = sorted({int(row["id"]) for row in data_rows})
+    person_ids = sorted({int(row["person"]) for row in data_rows})
+
+    people_rows = await Person.select(Person.id, Person.full_name).where(Person.id.is_in(person_ids))
+    person_names = {int(row["id"]): row["full_name"] for row in people_rows}
+
+    payment_rows = await Payment.select(Payment.ledger_entry, Payment.amount).where(
+        Payment.ledger_entry.is_in(entry_ids)
+    )
+    paid_by_entry: dict[int, int] = {}
+    for payment in payment_rows:
+        entry_id = int(payment["ledger_entry"])
+        paid_by_entry[entry_id] = paid_by_entry.get(entry_id, 0) + int(payment["amount"])
+
+    result = []
+    for row, data in zip(rows, data_rows):
+        entry_id = int(data["id"])
+        person_id = int(data["person"])
+        result.append(await record_to_dict(
+            row,
+            person_name=person_names.get(person_id, ""),
+            paid=paid_by_entry.get(entry_id, 0),
+        ))
+    return result
 
 
 async def person_to_dict(row: Any, include_summary: bool = False) -> dict[str, Any]:
