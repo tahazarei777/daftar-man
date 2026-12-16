@@ -29,15 +29,22 @@ def copy_python_package(source: Path, target: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Stage the canonical DaftarMan backend for Chaquopy.")
     parser.add_argument("--project-root", type=Path, default=Path(__file__).resolve().parents[2])
-    parser.add_argument("--android-python", type=Path, default=None,
-                        help="Path to the Chaquopy Python source root (parent of app/).")
+    parser.add_argument(
+        "--android-python",
+        type=Path,
+        default=None,
+        help="Path to Chaquopy's app package directory (the app/ folder, not its parent).",
+    )
     args = parser.parse_args()
 
     root = args.project_root.resolve()
     backend = root / "backend"
     source = backend / "app"
-    python_root = (args.android_python or root / "android" / "app" / "src" / "main" / "python").resolve()
-    target_app = python_root / "app"
+    target_app = (
+        args.android_python
+        or root / "android" / "app" / "src" / "main" / "python" / "app"
+    ).resolve()
+    python_root = target_app.parent
     piccolo_config = backend / "piccolo_conf.py"
 
     if not (source / "main.py").is_file():
@@ -46,6 +53,8 @@ def main() -> int:
         raise SystemExit(f"Piccolo config not found: {piccolo_config}")
     if not (backend / "requirements-android.txt").is_file():
         raise SystemExit("backend/requirements-android.txt is missing")
+    if target_app == source.resolve():
+        raise SystemExit("Refusing to overwrite the canonical backend source directory.")
 
     validate_python_source(source)
     python_root.mkdir(parents=True, exist_ok=True)
