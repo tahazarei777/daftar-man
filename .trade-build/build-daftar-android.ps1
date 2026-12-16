@@ -316,6 +316,9 @@ if ($LocalDebugSigning) {
     if ($missingSigning.Count -gt 0) {
         Stop-Build ("Release signing is not configured. Set: " + ($missingSigning -join ', ') + ". For a local-only APK, explicitly pass -LocalDebugSigning.")
     }
+    if (-not [System.IO.Path]::IsPathRooted($env:DAFTAR_RELEASE_STORE_FILE)) {
+        Stop-Build 'DAFTAR_RELEASE_STORE_FILE must be an absolute path.'
+    }
     if (-not (Test-Path -LiteralPath $env:DAFTAR_RELEASE_STORE_FILE -PathType Leaf)) {
         Stop-Build "Release keystore not found: $env:DAFTAR_RELEASE_STORE_FILE"
     }
