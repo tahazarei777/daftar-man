@@ -44,6 +44,7 @@ def test_backup_rejects_missing_schema(tmp_path):
     with pytest.raises(RuntimeError, match="missing required tables"):
         validate_database_file(bad)
 
+
 def test_android_restore_restarts_api_when_restore_fails(monkeypatch, tmp_path):
     from app import android_entry, backup
 
