@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application' version '8.9.2'
+    id 'com.chaquo.python' version '17.2.0'
+}
+
+def daftarRoot = rootProject.projectDir.parentFile
+def daftarWheelhouse = new File(daftarRoot, '.trade-android-build/wheels')
+def daftarRequirements = new File(daftarRoot, 'backend/requirements-android.txt')
+
+android {
+    namespace 'ir.daftar.man'
+    compileSdk 35
+    ndkVersion '27.2.12479018'
+
+    defaultConfig {
+        applicationId 'ir.daftar.man'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        ndk {
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+    }
+
+    buildTypes {
+        release {
+            // Local installable build only. This deliberately does NOT reuse
+            // the Trade Milad private signing key or its release certificate.
+            signingConfig signingConfigs.debug
+            minifyEnabled false
+        }
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = '3.13'
+        def pythonExecutable = System.getenv('TRADE_ANDROID_BUILD_PYTHON')
+        if (pythonExecutable) {
+            buildPython(pythonExecutable)
+        }
+        pip {
+            options('--no-index', '--find-links', daftarWheelhouse.absolutePath)
+            install('-r', daftarRequirements.absolutePath)
+        }
+    }
+}

@@ -1,0 +1,15 @@
+﻿DaftarMan UTF-8 / Persian Mojibake Repair
+Date: 2026-12-16 05:04:50
+ProjectRoot: I:\siedar\DaftarMan_Backend_Android_Build
+Mode: DRY RUN
+
+WOULD FIX: app.config.json (passes=1, PersianChars=0->6)
+WOULD FIX: backend\app\routers\people.py (passes=1, PersianChars=0->181)
+WOULD FIX: android\app\src\main\AndroidManifest.xml (passes=1, PersianChars=0->6)
+WOULD FIX: android\app\src\main\python\app\routers\people.py (passes=1, PersianChars=0->181)
+
+Scanned text files: 126
+Repaired files: 4
+Skipped non-UTF8 files: 0
+Errors: 0
+BackupRoot: (dry run - no backup)

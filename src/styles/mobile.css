@@ -1,0 +1,12 @@
+@media (min-width: 600px) {
+  .page-shell { padding-top:28px; }
+  .modal-backdrop { align-items:center; padding:20px; }
+  .modal-panel { border-radius:26px; max-height:min(88dvh,850px); }
+}
+@media (max-width: 380px) {
+  .page-shell { padding-inline:14px; }
+  .page-title { font-size:1.38rem; }
+  .surface-card { border-radius:18px; }
+  .bottom-nav { padding-inline:6px; }
+  .nav-item { min-height:58px; }
+}

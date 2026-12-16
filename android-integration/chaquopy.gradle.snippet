@@ -1,0 +1,37 @@
+// MERGE INTO the user's existing android/app/build.gradle after checking its
+// current AGP / Gradle / Chaquopy plugin versions. Do not copy over that file.
+// This DSL reflects current Chaquopy syntax; adapt only where the existing
+// project uses the legacy apply-plugin syntax.
+
+plugins {
+    id 'com.chaquo.python'
+}
+
+android {
+    defaultConfig {
+        // Keep the existing minSdk if it is already compatible with the
+        // installed Chaquopy version. Chaquopy 17.2 requires minSdk >= 24.
+        ndk {
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        // Replace with the Python major.minor detected in the old Android app.
+        // The buildPython environment must use the same major.minor version.
+        version = '3.11'
+        buildPython System.getenv('TRADE_ANDROID_BUILD_PYTHON') ?: 'python'
+        pip {
+            // Offline mode requires every transitive Android wheel to be in this
+            // directory, directly (not nested in package subfolders).
+            options('--no-index', '--find-links', '../../backend/wheels/android')
+            install('-r', '../../backend/requirements-android.txt')
+        }
+    }
+}
+
+// Chaquopy's default Python source directory is app/src/main/python.
+// The staging script copies backend/app there. Keep the existing configured
+// sourceSet if the original Android project uses a different path.

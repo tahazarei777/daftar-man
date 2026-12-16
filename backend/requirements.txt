@@ -1,0 +1,9 @@
+# Windows development runtime. Pin versions for reproducible installs.
+fastapi==0.162.7
+uvicorn==0.48.0
+piccolo[sqlite]==1.40.0
+pydantic==2.13.5
+h11==0.16.0
+aiosqlite==0.22.1
+httpx==0.28.1
+pytest==9.0.2

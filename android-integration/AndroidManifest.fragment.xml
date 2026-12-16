@@ -1,0 +1,10 @@
+<!-- Merge the relevant attributes/permission into the existing manifest. -->
+<uses-permission android:name="android.permission.INTERNET" />
+
+<!-- Add usesCleartextTraffic only if the existing network security policy
+     otherwise blocks the loopback HTTP listener. The Python server binds only
+     to 127.0.0.1 and never to 0.0.0.0. Keep the app's original Application,
+     Activity, theme, exported setting and intent filters. -->
+<application android:usesCleartextTraffic="true">
+    <!-- Register your merged Activity class with the existing launcher intent. -->
+</application>

@@ -1,0 +1,17 @@
+node_modules/
+dist/
+release/
+.venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+backend/data/*.sqlite
+backend/data/*.sqlite3
+backend/data/*.db
+.trade-android-build/
+.gradle/
+.DS_Store
+*.local
+.env
+.env.*.local
