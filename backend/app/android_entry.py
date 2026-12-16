@@ -117,10 +117,18 @@ def create_backup(files_dir: str, destination: str) -> str:
 def restore_backup(files_dir: str, source: str, local_token: str | None = None) -> int:
     """Restore a validated backup, then restart the same loopback port."""
     from pathlib import Path
-    from .backup import restore_backup as _restore_backup
+    from .backup import restore_backup as _restore_backup, validate_database_file
+
+    source_path = Path(source)
+    # Reject an invalid backup before interrupting the currently running API.
+    validate_database_file(source_path)
 
     current_port = int(_server_port or 0)
     stop_server()
     target = Path(files_dir) / "daftar-man.sqlite3"
-    _restore_backup(Path(source), target)
-    return start_server(files_dir, current_port, local_token)
+    try:
+        _restore_backup(source_path, target)
+    finally:
+        # Keep the application usable even when restore validation/replacement fails.
+        start_server(files_dir, current_port, local_token)
+    return int(_server_port or current_port)
