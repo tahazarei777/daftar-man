@@ -5,10 +5,10 @@ from fastapi import APIRouter, HTTPException, Query
 from ..database import DB, TransactionType
 from ..responses import success
 from ..schemas import PaymentCreate, RecordCreate, RecordUpdate
-from ..tables import LedgerEntry, Payment, Person
+from ..tables import Cheque, LedgerEntry, Payment, Person
 from ..utils.clock import utc_now
 from ..services.finance import account_status, remaining_amount
-from ..services.serializers import log_activity, payments_total, record_to_dict
+from ..services.serializers import log_activity, payments_total, record_to_dict, records_to_dict
 
 router = APIRouter(prefix="/records", tags=["records"])
 
@@ -34,7 +34,7 @@ async def list_records(person_id: int | None = None, entry_type: str | None = No
     if not include_cancelled:
         query = query.where(LedgerEntry.is_cancelled == False)
     rows = await query.order_by(LedgerEntry.id, ascending=False)
-    records = [await record_to_dict(row) for row in rows]
+    records = await records_to_dict(rows)
     if search:
         term = search.strip().lower()
         records = [item for item in records if term in item["personName"].lower()]
@@ -81,7 +81,8 @@ async def update_record(entry_id: int, payload: RecordUpdate):
             raise HTTPException(status_code=422, detail="فیلدهای اصلی حساب نمی‌توانند خالی باشند.")
     if not changes:
         return success(await record_to_dict(entry))
-    target_person_id = changes.get("personId", int(entry.person))
+    original_person_id = int(entry.person)
+    target_person_id = changes.get("personId", original_person_id)
     person = await Person.objects().where((Person.id == target_person_id) & Person.archived_at.is_null()).first()
     if person is None:
         raise HTTPException(status_code=404, detail="شخص انتخاب‌شده پیدا نشد یا بایگانی شده است.")
@@ -103,6 +104,12 @@ async def update_record(entry_id: int, payload: RecordUpdate):
     entry.updated_at = utc_now()
     async with DB.transaction():
         await entry.save()
+        if target_person_id != original_person_id:
+            # Keep every cheque linked to this ledger entry with the same owner.
+            await Cheque.update({
+                Cheque.person: target_person_id,
+                Cheque.updated_at: utc_now(),
+            }).where(Cheque.related_entry == entry_id)
         await log_activity(person_id=target_person_id, entity_type="ledger_entry", entity_id=entry_id,
                            action="record_updated", description="ویرایش حساب مالی")
     return success(await record_to_dict(entry), "مورد با موفقیت به‌روزرسانی شد.")

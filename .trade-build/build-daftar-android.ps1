@@ -327,7 +327,7 @@ if ($LocalDebugSigning) {
 Invoke-Checked $script:Python @((Join-Path $script:Backend 'scripts\validate_backend.py')) 'Validate FastAPI / Pydantic / Piccolo / SQLite imports'
 Invoke-Checked $script:Python @($wheelCheck, '--wheelhouse', $wheelhouse, '--python', $pythonMatch.Groups[1].Value, '--abis', ($abiList -join ','), '--pydantic-core', $script:PydanticCoreVersion) 'Validate native pydantic-core Android wheels'
 
-$pythonSource = Split-Path -Parent (Join-Path $script:Android ([string]$script:Config.chaquopyPythonSource))
+$pythonSource = Join-Path $script:Android ([string]$script:Config.chaquopyPythonSource)
 Invoke-Checked $script:Python @((Join-Path $script:Backend 'scripts\stage_android.py'), '--project-root', $ProjectRoot, '--android-python', $pythonSource) 'Stage current Python source into Chaquopy sourceSet'
 
 $npm = Get-CommandPath 'npm.cmd'
