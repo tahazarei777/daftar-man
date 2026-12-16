@@ -8,6 +8,7 @@ param(
     [switch]$WaitForRust,
     [switch]$Emulator,
     [switch]$Vendor,
+    [switch]$LocalDebugSigning,
     [int]$RustTimeoutSeconds = 600,
     [int]$EmulatorTimeoutSeconds = 240
 )
@@ -301,6 +302,25 @@ if ($Vendor) {
     Write-Info 'The required Android wheels are already present. No old Trade Milad script was executed automatically.'
     exit 0
 }
+
+if ($LocalDebugSigning) {
+    Write-Warn 'Using the Android debug key. This APK is for local/device testing only and must not be published.'
+} else {
+    $signingVariables = @(
+        'DAFTAR_RELEASE_STORE_FILE',
+        'DAFTAR_RELEASE_STORE_PASSWORD',
+        'DAFTAR_RELEASE_KEY_ALIAS',
+        'DAFTAR_RELEASE_KEY_PASSWORD'
+    )
+    $missingSigning = @($signingVariables | Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) })
+    if ($missingSigning.Count -gt 0) {
+        Stop-Build ("Release signing is not configured. Set: " + ($missingSigning -join ', ') + ". For a local-only APK, explicitly pass -LocalDebugSigning.")
+    }
+    if (-not (Test-Path -LiteralPath $env:DAFTAR_RELEASE_STORE_FILE -PathType Leaf)) {
+        Stop-Build "Release keystore not found: $env:DAFTAR_RELEASE_STORE_FILE"
+    }
+}
+
 Invoke-Checked $script:Python @((Join-Path $script:Backend 'scripts\validate_backend.py')) 'Validate FastAPI / Pydantic / Piccolo / SQLite imports'
 Invoke-Checked $script:Python @($wheelCheck, '--wheelhouse', $wheelhouse, '--python', $pythonMatch.Groups[1].Value, '--abis', ($abiList -join ','), '--pydantic-core', $script:PydanticCoreVersion) 'Validate native pydantic-core Android wheels'
 
@@ -311,8 +331,14 @@ $npm = Get-CommandPath 'npm.cmd'
 if (-not $npm) { Stop-Build 'npm.cmd is not available on PATH.' }
 if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot 'node_modules'))) { Stop-Build 'node_modules is missing. Run npm install in the project using an available package cache / network before Build.' }
 Push-Location $ProjectRoot
-try { Invoke-Checked $npm @('run','build:android') 'Build Vue WebView assets' }
-finally { Pop-Location }
+$previousViteUseApi = $env:VITE_USE_API
+$env:VITE_USE_API = 'true'
+try { Invoke-Checked $npm @('run','build:android') 'Build Vue WebView assets with the local API enabled' }
+finally {
+    if ($null -eq $previousViteUseApi) { Remove-Item Env:VITE_USE_API -ErrorAction SilentlyContinue }
+    else { $env:VITE_USE_API = $previousViteUseApi }
+    Pop-Location
+}
 $assetTarget = Join-Path $script:Android 'app\src\main\assets\www'
 New-Item -ItemType Directory -Path $assetTarget -Force | Out-Null
 if (Test-Path (Join-Path $assetTarget 'index.html')) { Remove-Item -LiteralPath $assetTarget -Recurse -Force }
@@ -320,6 +346,7 @@ New-Item -ItemType Directory -Path $assetTarget -Force | Out-Null
 Copy-Item -Path (Join-Path $ProjectRoot 'dist\*') -Destination $assetTarget -Recurse -Force
 
 $gradleArgs = @('-p', $script:Android, ':app:assembleRelease', '--offline', '--no-daemon', '-Pandroid.builder.sdkDownload=false')
+if ($LocalDebugSigning) { $gradleArgs += '-PdaftarLocalDebugSigning=true' }
 Invoke-Checked $Gradle $gradleArgs 'Assemble DaftarMan Release APK (offline)'
 $apkRoot = Join-Path $script:Android 'app\build\outputs\apk'
 $apkCandidates = Get-ChildItem -Path $apkRoot -Filter '*.apk' -File -Recurse -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending
