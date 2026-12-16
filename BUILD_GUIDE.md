@@ -7,10 +7,10 @@
 **پیش از Build واقعی باید به این موارد رسیدگی شود:**
 
 1. پروژه Android واقعی خود را در پوشه `android/` همین پروژه قرار دهید؛ فایل‌های فعلی آن را جایگزین نکنید.
-2. در `app.config.json` مقدار `applicationId` را پس از بررسی شناسه برنامه قبلی به یک شناسه اختصاصی و جدید تنظیم کنید. مقدار آن عمداً خالی است تا شناسه‌ای حدس زده نشود.
+2. شناسه فعلی Android در `app.config.json` برابر `ir.daftar.man` است. پیش از انتشار، یکتا بودن آن را در فروشگاه مقصد بررسی کنید؛ اسکریپت Build تطابق آن با `android/app/build.gradle` را کنترل می‌کند.
 3. نسخه Python بخش Chaquopy را از `android/app/build.gradle` بخوانید؛ محیط `backend/.venv` باید دقیقاً همان major.minor را داشته باشد.
 4. تنظیمات نمونه `android-integration/chaquopy.gradle.snippet` را فقط با ادغام در Gradle واقعی اعمال کنید. نسخه Chaquopy، AGP، Gradle، SDK و ABIها را بدون بررسی تغییر ندهید.
-5. Wheel اندرویدی `pydantic-core==2.41.5` برای هر ABI تعریف‌شده در `app.config.json` باید در `backend/wheels/android/` موجود و با Python/ABI انتخاب‌شده سازگار باشد. Wheel ویندوز، لینوکس یا macOS قابل جایگزینی نیست.
+5. Wheel اندرویدی `pydantic-core==2.50.5` برای هر ABI تعریف‌شده در `app.config.json` باید در `backend/wheels/android/` موجود و با Python/ABI انتخاب‌شده سازگار باشد. Wheel ویندوز، لینوکس یا macOS قابل جایگزینی نیست.
 6. مطمئن شوید کد `backend/app` و requirements در Chaquopy sourceSet / pip options واقعاً استفاده می‌شوند.
 
 ## ساختار مهم
@@ -93,7 +93,18 @@ $env:PYTHONPATH = (Join-Path $PWD 'backend')
 .\backend\.venv\Scripts\python.exe backend\scripts\backup_db.py restore --database backend\data\daftar-man.sqlite3 --file release\daftar-man-backup.sqlite3
 ```
 
-در Android، نمونه `DaftarManActivity.kt` از Storage Access Framework برای انتخاب محل ذخیره یا فایل بازیابی استفاده می‌کند. این Activity نمونه ادغام است و باید با Activity فعلی پروژه یکی شود.
+در Android، `android/app/src/main/java/ir/daftar/man/MainActivity.java` از Storage Access Framework برای انتخاب محل ذخیره یا فایل بازیابی استفاده می‌کند و درخواست‌ها را از طریق `DaftarManBridge` به بک‌اند محلی وصل می‌کند.
+
+## امضای نسخه انتشار
+
+کلید امضای انتشار نباید داخل Git یا فایل‌های پروژه ذخیره شود. برای Build انتشار، این متغیرهای محیطی را در محیط امن Build تنظیم کنید:
+
+- `DAFTAR_RELEASE_STORE_FILE`: مسیر فایل keystore (ترجیحاً مطلق).
+- `DAFTAR_RELEASE_STORE_PASSWORD`: رمز keystore.
+- `DAFTAR_RELEASE_KEY_ALIAS`: نام alias کلید.
+- `DAFTAR_RELEASE_KEY_PASSWORD`: رمز کلید.
+
+اسکریپت Build در صورت نبود keystore یا هر یک از مقادیر بالا متوقف می‌شود و اجازه نمی‌دهد APK انتشار به‌صورت خاموش با کلید Debug امضا شود. برای نصب و آزمایش محلی، فقط در صورت نیاز از گزینه صریح `-LocalDebugSigning` استفاده کنید؛ این APK برای انتشار عمومی مناسب نیست.
 
 ## استفاده از زیرساخت Build قدیمی
 
@@ -142,7 +153,7 @@ $env:PYTHONPATH = (Join-Path $PWD 'backend')
 - Source پیش‌فرض در `android/app/src/main/python` است؛ `backend/scripts/stage_android.py` کد فعلی `backend/app` و فایل ریشه‌ای `backend/piccolo_conf.py` را به آنجا کپی می‌کند. این اسکریپت مقصد را از نو می‌سازد تا فایل‌های قدیمی باقی نمانند.
 - Python build interpreter و Python runtime در Chaquopy باید major.minor یکسان داشته باشند.
 - `requirements-android.txt` برای pip در Build است.
-- `backend/scripts/check_android_wheels.py` Wheel بومی `pydantic-core==2.41.5` را از نظر Tag پایتون، Android platform و ABI می‌سنجد.
+- `backend/scripts/check_android_wheels.py` Wheel بومی `pydantic-core==2.50.5` را از نظر Tag پایتون، Android platform و ABI می‌سنجد.
 - هیچ Wheel بومی در این بسته ادعا یا گنجانده نشده است. Wheel صحیح باید قبل از Build آماده شود؛ Wheel دسکتاپ قابل استفاده نیست.
 - تا اجرای Proof of Concept واقعی روی دستگاه/Emulator، سازگاری Android تأییدشده محسوب نمی‌شود.
 
